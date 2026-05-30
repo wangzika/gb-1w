@@ -1,0 +1,41 @@
+# Build outputs
+build/
+cmake-build-*/
+CMakeFiles/
+Makefile
+*.cmake
+
+# Compiled files
+*.o
+*.obj
+*.so
+*.dll
+*.a
+*.lib
+*.exe
+*.out
+*.app
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# ROS
+devel/
+install/
+log/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.eggs/
+*.egg-info/
+dist/
+
+# Dependencies
+node_modules/
