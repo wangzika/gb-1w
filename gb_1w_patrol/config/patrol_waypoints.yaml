@@ -1,0 +1,120 @@
+# ============================================================
+# GB-1W 巡检路径点配置
+# ============================================================
+# 每台机器狗的巡检路线在此文件中定义。
+# 路径点按 id 顺序依次导航，id=1 同时也是 HOME（返航点）。
+#
+# 坐标说明：
+#   x, y    - 地图坐标系下的平面位置（米）
+#   z       - 高度（米），通常为 0
+#   yaw     - 朝向角（弧度），0=正前方+X，π/2=左+Y
+#
+# 巡检动作说明：
+#   rotate_360      - 到达后原地旋转 360° 观察周围
+#   rotate_duration - 旋转一圈需要的时间（秒）
+#   capture_images  - 旋转过程中拍照
+#   image_count     - 拍照数量（均匀分布在旋转过程中）
+#   dwell_time      - 到达后停留时间（秒）
+#   log_sensors     - 记录的传感器数据列表
+# ============================================================
+
+patrol_config:
+  name: "厂区巡检路线A"
+  version: "1.0"
+  default_linear_speed: 0.3      # 默认前进速度 (m/s)
+  default_angular_speed: 0.5     # 默认转向速度 (rad/s)
+  goal_tolerance_xy: 0.15        # 到达容忍距离 (m)
+  goal_tolerance_yaw: 0.1        # 到达容忍角度 (rad)
+  max_retries: 3                 # 最大重试次数
+  timeout_per_waypoint: 120.0    # 每个路径点超时时间 (s)
+  return_on_low_battery: 20      # 低电量自动返航阈值 (%)
+
+waypoints:
+  # ---------- 路径点 1: 起点/返航点 ----------
+  - id: 1
+    name: "充电站_起点"
+    pose:
+      x: 0.0
+      y: 0.0
+      z: 0.0
+      yaw: 0.0
+    frame_id: "map"
+    inspection:
+      enabled: false              # 起点不巡检，直接出发
+    description: "机器狗充电站，也是巡检起点和返航点"
+
+  # ---------- 路径点 2: 大门入口 ----------
+  - id: 2
+    name: "大门入口"
+    pose:
+      x: 5.0
+      y: 0.0
+      z: 0.0
+      yaw: 3.1416                 # 面朝大门（180°）
+    frame_id: "map"
+    inspection:
+      enabled: true
+      rotate_360: true
+      rotate_duration: 15.0
+      capture_images: true
+      image_count: 8
+      dwell_time: 5.0
+      log_sensors: ["imu", "battery", "position"]
+    description: "检查大门摄像头和门禁状态"
+
+  # ---------- 路径点 3: 服务器机房 ----------
+  - id: 3
+    name: "服务器机房"
+    pose:
+      x: 5.2
+      y: 3.1
+      z: 0.0
+      yaw: 1.5708                 # 面朝机柜（90°）
+    frame_id: "map"
+    inspection:
+      enabled: true
+      rotate_360: true
+      rotate_duration: 10.0
+      capture_images: true
+      image_count: 6
+      dwell_time: 3.0
+      log_sensors: ["imu", "battery", "position"]
+    description: "检查服务器机柜温度指示灯状态"
+
+  # ---------- 路径点 4: 消防通道 ----------
+  - id: 4
+    name: "消防通道"
+    pose:
+      x: 8.5
+      y: -2.0
+      z: 0.0
+      yaw: 3.1416
+    frame_id: "map"
+    inspection:
+      enabled: true
+      rotate_360: false           # 不停留旋转
+      rotate_duration: 0.0
+      capture_images: true
+      image_count: 2
+      dwell_time: 2.0
+      log_sensors: ["position"]
+    description: "检查消防通道是否畅通"
+
+  # ---------- 路径点 5: 实验台区域 ----------
+  - id: 5
+    name: "实验台区域"
+    pose:
+      x: 12.0
+      y: -2.5
+      z: 0.0
+      yaw: -1.5708                # 面朝实验台（-90°）
+    frame_id: "map"
+    inspection:
+      enabled: true
+      rotate_360: true
+      rotate_duration: 12.0
+      capture_images: true
+      image_count: 8
+      dwell_time: 5.0
+      log_sensors: ["imu", "battery", "position"]
+    description: "检查实验台设备运行状态"

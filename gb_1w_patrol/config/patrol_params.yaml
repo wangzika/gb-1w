@@ -1,0 +1,46 @@
+# ============================================================
+# GB-1W 巡检系统参数配置
+# ============================================================
+
+patrol_controller:
+  ros__parameters:
+    waypoints_file: ""                    # 路径点 YAML 文件路径（启动时通过 launch 指定）
+    patrol_loop: false                    # false=单次巡检, true=循环巡检
+    loop_delay: 30.0                      # 循环巡检间隔（秒）
+    goal_tolerance_xy: 0.15               # 到达容忍距离（米）
+    goal_tolerance_yaw: 0.1               # 到达容忍角度（弧度）
+    max_retries: 3                        # 最大重试次数
+    timeout_per_waypoint: 120.0           # 单路径点导航超时（秒）
+    autostart: false                      # 启动后自动开始巡检
+
+cmd_vel_bridge:
+  ros__parameters:
+    linear_scale: 1.0                     # 线速度缩放
+    angular_scale: 1.0                    # 角速度缩放
+    max_linear: 0.5                       # 最大线速度 (m/s)
+    max_angular: 1.0                      # 最大角速度 (rad/s)
+    watchdog_timeout: 0.5                 # 无 cmd_vel 命令自动停车超时（秒）
+    command_rate: 50.0                    # 命令发布频率 (Hz)
+
+odom_bridge:
+  ros__parameters:
+    odom_frame: "odom"                    # 里程计坐标系
+    base_frame: "base_link"               # 机器人本体坐标系
+    publish_tf: true                      # 是否发布 TF
+    publish_rate: 50.0                    # 发布频率 (Hz)
+
+safety_monitor:
+  ros__parameters:
+    battery_warn_threshold: 30            # 低电量警告阈值 (%)
+    battery_return_threshold: 20          # 自动返航电量阈值 (%)
+    battery_critical_threshold: 10        # 急停电量阈值 (%)
+    heartbeat_timeout: 2.0                # 心跳超时（秒）
+    check_rate: 2.0                       # 检查频率 (Hz)
+
+keyboard_teleop:
+  ros__parameters:
+    max_linear: 0.5                       # 最大线速度 (m/s)
+    max_angular: 1.0                      # 最大角速度 (rad/s)
+    linear_step: 0.05                     # 速度调整步长
+    angular_step: 0.1                     # 角速度调整步长
+    command_rate: 50.0                    # 命令发布频率 (Hz)
