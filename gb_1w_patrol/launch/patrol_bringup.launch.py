@@ -2,17 +2,23 @@
 Master bringup launch for the GB-1W Patrol Inspection System.
 
 Brings up:
-1. Existing sensor drivers (Livox LiDAR)
-2. Existing mc_sdk_bridge (robot SDK <-> ROS2)
-3. Bridge nodes (cmd_vel_bridge, odom_bridge)
-4. Navigation2 stack (planner, controller, AMCL, BT navigator)
-5. Patrol nodes (patrol_controller, safety_monitor, inspection)
+1. Sensor drivers (Livox LiDAR) — livox_ros2_driver or livox_ros_driver2
+2. FAST-LIO2 LiDAR-inertial odometry (optional, replaces odom_bridge)
+3. mc_sdk_bridge (robot SDK <-> ROS2)
+4. Bridge nodes (cmd_vel_bridge, odom_bridge if no FAST-LIO2)
+5. Navigation2 stack (planner, controller, AMCL, BT navigator)
+6. Patrol nodes (patrol_controller, safety_monitor, inspection)
 
 Usage:
+    # Standard (robot SDK odometry):
     ros2 launch gb_1w_patrol patrol_bringup.launch.py \
         map_file:=/path/to/map.yaml \
-        waypoints_file:=/path/to/waypoints.yaml \
-        use_sim_time:=false
+        waypoints_file:=/path/to/waypoints.yaml
+
+    # With FAST-LIO2 odometry (must source ~/ws_slam/install/setup.bash first):
+    ros2 launch gb_1w_patrol patrol_bringup.launch.py \
+        use_fastlio:=true \
+        map_file:=/path/to/map.yaml
 
 Separate terminals (wireless keyboard teleop):
     ros2 run gb_1w_patrol keyboard_teleop_node
@@ -35,8 +41,13 @@ from launch.actions import (
     LogInfo,
     TimerAction,
 )
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import (
+    LaunchConfiguration,
+    PathJoinSubstitution,
+    PythonExpression,
+)
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
@@ -72,6 +83,20 @@ def generate_launch_description():
         default_value=PathJoinSubstitution([pkg_share, "config", "nav2_params.yaml"]),
         description="Nav2 parameters YAML file",
     )
+    # ----------------------------------------------------------------
+    # FAST-LIO2 arguments
+    # ----------------------------------------------------------------
+    use_fastlio_arg = DeclareLaunchArgument(
+        "use_fastlio",
+        default_value="false",
+        description="Use FAST-LIO2 for LiDAR-inertial odometry "
+                    "(requires livox_ros_driver2 + fast_lio in ~/ws_slam/)",
+    )
+    fastlio_params_file_arg = DeclareLaunchArgument(
+        "fastlio_params_file",
+        default_value="",
+        description="FAST-LIO2 YAML config path (empty = use fast_lio package default)",
+    )
 
     # ----------------------------------------------------------------
     # Include sub-launches
@@ -81,14 +106,49 @@ def generate_launch_description():
         PythonLaunchDescriptionSource(
             [pkg_share, "/launch/sensors.launch.py"]
         ),
+        launch_arguments={
+            "use_fastlio": LaunchConfiguration("use_fastlio"),
+        }.items(),
     )
 
     # 2. Bridge nodes (cmd_vel_bridge + odom_bridge)
+    #    odom_bridge is disabled when FAST-LIO2 provides odometry
     bridges_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             [pkg_share, "/launch/bridges.launch.py"]
         ),
+        launch_arguments={
+            "enable_odom_bridge": PythonExpression(
+                ['"false" if "', LaunchConfiguration("use_fastlio"), '" == "true" else "true"']
+            ),
+        }.items(),
     )
+
+    # 2b. FAST-LIO2 LiDAR-inertial odometry (optional)
+    #     Replaces odom_bridge, publishes /Odometry + /tf (odom->base_link)
+    try:
+        fastlio_pkg_share = FindPackageShare("fast_lio")
+        fastlio_default_params = os.path.join(
+            fastlio_pkg_share, "config", "mid360.yaml"
+        )
+        fastlio_launch = IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(
+                [fastlio_pkg_share, "/launch", "/mapping_mid360.launch.py"]
+            ),
+            condition=IfCondition(LaunchConfiguration("use_fastlio")),
+            launch_arguments={
+                "config_file": PythonExpression([
+                    '"', LaunchConfiguration("fastlio_params_file"), '" if "',
+                    LaunchConfiguration("fastlio_params_file"), '" != "" else "',
+                    fastlio_default_params, '"',
+                ]),
+            }.items(),
+        )
+    except Exception:
+        # fast_lio package not installed — create a no-op placeholder
+        fastlio_launch = LogInfo(
+            msg="[GB-1W] fast_lio package not found, FAST-LIO2 disabled"
+        )
 
     # 3. Navigation2 stack
     navigation_launch = IncludeLaunchDescription(
@@ -158,13 +218,21 @@ def generate_launch_description():
             use_sim_time_arg,
             autostart_arg,
             nav2_params_file_arg,
-            # Step 1: Launch sensors first
+            use_fastlio_arg,
+            fastlio_params_file_arg,
+            # Step 1: Launch sensors first (0s)
             sensors_launch,
             LogInfo(msg="[GB-1W] Sensors started"),
-            # Step 2: Launch bridges after a short delay
-            TimerAction(period=2.0, actions=[bridges_launch]),
-            LogInfo(msg="[GB-1W] Bridges started"),
-            # Step 3: Launch Nav2 after bridge delay
+            # Step 2: Launch FAST-LIO2 (if enabled) + bridges (2s)
+            TimerAction(
+                period=2.0,
+                actions=[
+                    fastlio_launch,
+                    bridges_launch,
+                ],
+            ),
+            LogInfo(msg="[GB-1W] FAST-LIO2/bridges started"),
+            # Step 3: Launch Nav2 (4s — needs /odom + /tf from FAST-LIO2 or odom_bridge)
             TimerAction(period=4.0, actions=[navigation_launch]),
             LogInfo(msg="[GB-1W] Navigation2 started"),
             # Step 4: Launch patrol nodes after Nav2 is up

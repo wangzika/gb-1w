@@ -24,6 +24,7 @@ cmd_vel_bridge:
 
 odom_bridge:
   ros__parameters:
+    enable: true                           # 是否启用 odom_bridge（使用 FAST-LIO2 时设为 false）
     odom_frame: "odom"                    # 里程计坐标系
     base_frame: "base_link"               # 机器人本体坐标系
     publish_tf: true                      # 是否发布 TF
